@@ -19,7 +19,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 88px 1fr 232px;
   grid-template-rows: 60px 1fr 60px;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -88,7 +88,54 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   background: #fff;
   font-size: 17px;
 }
-#hint { color: #333; font-size: 17px; }
+#hint { color: #333; font-size: 16px; min-width: 150px; }
+
+/* Bàn phím số */
+#keypad {
+  border-left: 1px solid #ddd;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+#kpTitle { font-size: 15px; color: #555; min-height: 20px; }
+#kpDisplay {
+  border: 2px solid #2F7DE1;
+  border-radius: 12px;
+  padding: 6px 12px;
+  text-align: right;
+  font-size: 30px;
+  font-weight: 600;
+  min-height: 54px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 6px;
+}
+#kpDisplay .unit { font-size: 14px; font-weight: 400; color: #888; }
+#kpValue.placeholder { color: #aaa; font-weight: 400; }
+#kpFlags { display: flex; gap: 6px; }
+#kpFlags .btn { flex: 1; justify-content: center; padding: 0 6px; }
+#keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.key {
+  height: 58px;
+  border: 1px solid #bbb;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 24px;
+}
+.key:active { background: #eee; }
+.key.ok { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-size: 18px; }
+.key.ok:active { background: #444; }
+#kpKeep .lbl { font-size: 14px; color: #555; margin-bottom: 4px; }
+#kpKeep .row { display: flex; gap: 6px; }
+#kpKeep .btn { flex: 1; font-size: 14px; padding: 0 4px; justify-content: center; }
+.btn.on { background: #e3eefc; border-color: #2F7DE1; color: #1259b8; }
+
+#bottombar .grp { display: inline-flex; align-items: center; gap: 6px; }
+#bottombar .grp .lbl { color: #555; margin-left: 4px; }
+#bottombar .btn { padding: 0 12px; }
 
 /* Thanh dưới */
 #bottombar {

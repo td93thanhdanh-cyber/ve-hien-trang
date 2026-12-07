@@ -1,6 +1,6 @@
 // Lưu sẵn các file của app trong iPad để mở được khi mất mạng.
 // Mỗi lần sửa app, tăng số bản ở đây (và VERSION trong js/app.js) để iPad tải bản mới.
-const CACHE = 've-hien-trang-0.2.0';
+const CACHE = 've-hien-trang-0.3.0';
 const FILES = [
   './',
   './index.html',
@@ -13,7 +13,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' = luôn tải bản mới từ mạng, không lấy bản cũ trình duyệt còn giữ
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {

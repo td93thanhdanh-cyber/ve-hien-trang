@@ -35,36 +35,82 @@ window.Walls = (function () {
   const len = (w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
   const dir = (w) => { const L = len(w) || 1; return { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L }; };
 
-  // Nửa bề dày lớn nhất của các tường KHÔNG thẳng hàng nối vào điểm p
-  function jointExt(walls, w, p) {
-    const d = dir(w);
-    let ext = 0;
+  const cross = (u, v) => u.x * v.y - u.y * v.x;
+  const left = (u) => ({ x: -u.y, y: u.x });
+  const add = (p, u, k) => ({ x: p.x + u.x * k, y: p.y + u.y * k });
+
+  // Giao điểm 2 đường thẳng (p, hướng u) và (q, hướng v)
+  function intersect(p, u, q, v) {
+    const den = cross(u, v);
+    if (Math.abs(den) < 1e-9) return null;
+    const t = cross({ x: q.x - p.x, y: q.y - p.y }, v) / den;
+    return add(p, u, t);
+  }
+
+  // Các tường khác nối vào điểm p, kèm hướng đi từ p vào trong tường đó
+  function joined(walls, w, p) {
+    const res = [];
     for (const o of walls) {
       if (o === w) continue;
-      if (!same(o.a, p) && !same(o.b, p)) continue;
-      const e = dir(o);
-      if (Math.abs(d.x * e.y - d.y * e.x) < 0.02) continue; // thẳng hàng
-      ext = Math.max(ext, o.thickness / 2);
+      if (same(o.a, p)) res.push({ o, e: dir(o) });
+      else if (same(o.b, p)) { const e = dir(o); res.push({ o, e: { x: -e.x, y: -e.y } }); }
     }
-    return ext;
+    return res;
   }
 
+  /*
+   * Hình dạng 1 đầu tường:
+   *   plus / minus: 2 góc ở phía +n và -n (n = pháp tuyến bên trái hướng a->b)
+   *   inner / outer: các góc đó lùi vào trong tường bao nhiêu mm (để tính lọt lòng, phủ bì)
+   * - Nối với đúng 1 tường xiên góc bất kỳ: cắt vát theo đường phân giác (góc kín, kể cả góc xéo)
+   * - Nối với nhiều tường (chữ T, chữ thập): kéo dài thêm nửa bề dày tường cắt ngang
+   * - Không nối, hoặc nối thẳng hàng: cắt vuông
+   */
+  function endShape(walls, w, end) {
+    const P = w[end];
+    const d = dir(w), n = left(d), h = w.thickness / 2;
+    const dAway = end === 'a' ? d : { x: -d.x, y: -d.y };   // hướng từ đầu này đi vào tường
+    const nl = left(dAway);
+    const sign = end === 'a' ? 1 : -1;                         // nl = sign * n
+    const others = joined(walls, w, P).filter((j) => Math.abs(cross(dAway, j.e)) > 0.02);
+
+    if (others.length === 1) {
+      const { o, e } = others[0];
+      const ho = o.thickness / 2;
+      const X1 = intersect(add(P, nl, h), dAway, add(P, left(e), -ho), e);   // phía bên trái của dAway
+      const X2 = intersect(add(P, nl, -h), dAway, add(P, left(e), ho), e);   // phía bên phải của dAway
+      if (X1 && X2) {
+        const t1 = (X1.x - P.x) * dAway.x + (X1.y - P.y) * dAway.y;
+        const t2 = (X2.x - P.x) * dAway.x + (X2.y - P.y) * dAway.y;
+        const lim = 4 * Math.max(h, ho);                         // góc quá nhọn thì không vát
+        if (Math.abs(t1) <= lim && Math.abs(t2) <= lim) {
+          return {
+            plus: sign > 0 ? X1 : X2,
+            minus: sign > 0 ? X2 : X1,
+            inner: Math.max(t1, t2),
+            outer: Math.min(t1, t2),
+          };
+        }
+      }
+    }
+    let ext = 0;
+    for (const j of others) ext = Math.max(ext, j.o.thickness / 2);
+    const C = add(P, dAway, -ext);
+    return { plus: add(C, n, h), minus: add(C, n, -h), inner: ext, outer: -ext };
+  }
+
+  // Lọt lòng: giữa 2 mặt trong ; phủ bì: giữa 2 mặt ngoài
   function clearLength(walls, w) {
-    return len(w) - jointExt(walls, w, w.a) - jointExt(walls, w, w.b);
+    return len(w) - endShape(walls, w, 'a').inner - endShape(walls, w, 'b').inner;
+  }
+  function overallLength(walls, w) {
+    return len(w) - endShape(walls, w, 'a').outer - endShape(walls, w, 'b').outer;
   }
 
-  // 4 góc của tường (đã kéo dài ở chỗ nối để góc được kín)
+  // 4 góc của tường
   function outline(walls, w) {
-    const d = dir(w), n = { x: -d.y, y: d.x }, h = w.thickness / 2;
-    const ea = jointExt(walls, w, w.a), eb = jointExt(walls, w, w.b);
-    const A = { x: w.a.x - d.x * ea, y: w.a.y - d.y * ea };
-    const B = { x: w.b.x + d.x * eb, y: w.b.y + d.y * eb };
-    return [
-      { x: A.x + n.x * h, y: A.y + n.y * h },
-      { x: B.x + n.x * h, y: B.y + n.y * h },
-      { x: B.x - n.x * h, y: B.y - n.y * h },
-      { x: A.x - n.x * h, y: A.y - n.y * h },
-    ];
+    const A = endShape(walls, w, 'a'), B = endShape(walls, w, 'b');
+    return [A.plus, B.plus, B.minus, A.minus];
   }
 
   function endpoints(walls) {
@@ -88,10 +134,15 @@ window.Walls = (function () {
       c.moveTo(7, 9); c.lineTo(9, 7);
       c.stroke();
     }
-    const pat = ctx.createPattern(hatchTile, 'repeat');
-    // Gạch chéo bám theo bản vẽ khi kéo, không trượt
-    if (pat.setTransform) pat.setTransform(new DOMMatrix().translate(view.ox % 8, view.oy % 8));
-    return pat;
+    return ctx.createPattern(hatchTile, 'repeat');
+  }
+
+  // Xoay nét gạch theo hướng tường: tường nào cũng gạch xiên 45° so với chính nó
+  function orientHatch(pat, view, w) {
+    if (!pat.setTransform) return;
+    const d = dir(w);
+    const deg = Math.atan2(d.y, d.x) * 180 / Math.PI;
+    pat.setTransform(new DOMMatrix().translate(view.ox, view.oy).rotate(deg));
   }
 
   function polyPath(ctx, view, pts) {
@@ -120,7 +171,7 @@ window.Walls = (function () {
       polyPath(ctx, view, s.pts);
       ctx.fillStyle = '#fff';
       ctx.fill();
-      if (s.w.kind === 'xay') { ctx.fillStyle = pat; ctx.fill(); }
+      if (s.w.kind === 'xay') { orientHatch(pat, view, s.w); ctx.fillStyle = pat; ctx.fill(); }
     }
     ctx.restore();
   }
@@ -141,10 +192,27 @@ window.Walls = (function () {
     return false;
   }
 
-  // Số lọt lòng do app tính: mờ, trong ngoặc ( ). Đặt phía trong phòng nếu nhận ra được
+  // Số đo hiện trên tường đang khớp với hình hay lệch (mm, đã làm tròn để hiển thị)
+  function measured(all, w) {
+    return w.measure === 'PB' ? overallLength(all, w) : clearLength(all, w);
+  }
+  function mismatch(all, w) {
+    if (w.length == null) return 0;
+    const diff = Math.round(measured(all, w) - w.length);
+    return Math.abs(diff) >= 1 ? diff : 0;
+  }
+
+  /*
+   * Chữ số trên tường:
+   *   chưa gõ số  -> (3101)            xám, số do app tính
+   *   đã gõ, khớp -> 3600 / 3600? / 3600 PB   đỏ
+   *   đã gõ, lệch -> 3600  lệch +50    cam, không tự sửa
+   * Trả về vị trí các chữ để chạm vào chữ thì chọn tường.
+   */
   function drawLabels(ctx, view, walls, opts) {
     opts = opts || {};
     const all = opts.context || walls;
+    const hits = [];
     ctx.save();
     ctx.font = '15px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     ctx.textAlign = 'center';
@@ -162,18 +230,107 @@ window.Walls = (function () {
       const off = w.thickness / 2 * view.scale + 13;
       const mx = (w.a.x + w.b.x) / 2 * view.scale + view.ox - n.x * off;
       const my = (w.a.y + w.b.y) / 2 * view.scale + view.oy - n.y * off;
-      const text = w.length != null
-        ? String(w.length) + (w.uncertain ? '?' : '')
-        : '(' + Math.round(clearLength(all, w)) + ')';
+      const pb = w.measure === 'PB' ? ' PB' : '';
+      const v = w.kind === 'nhe' ? 'V  ' : '';
+      let text, color;
+      if (w.length == null) {
+        text = v + '(' + Math.round(measured(all, w)) + ')' + pb;
+        color = opts.color || '#8a8a8a';
+      } else {
+        const diff = mismatch(all, w);
+        text = v + w.length + (w.uncertain ? '?' : '') + pb;
+        color = '#D3302F';
+        if (diff) { text += '  lệch ' + (diff > 0 ? '+' : '') + diff; color = '#E8850C'; }
+      }
+      if (opts.selected === w) {
+        ctx.font = '600 16px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+      }
       ctx.save();
       ctx.translate(mx, my);
       ctx.rotate(ang);
-      ctx.fillStyle = w.length != null ? '#D3302F' : (opts.color || '#8a8a8a');
+      ctx.fillStyle = color;
       ctx.fillText(text, 0, 0);
+      const tw = ctx.measureText(text).width;
       ctx.restore();
+      ctx.font = '15px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+      hits.push({ w, cx: mx, cy: my, ang, hw: tw / 2 + 12, hh: 18 });
     }
+    ctx.restore();
+    return hits;
+  }
+
+  // ---------- Gõ số: tường tự dài đúng số đo ----------
+  /*
+   * Giữ cố định 1 đầu (keep = 'a' đầu vẽ trước, 'b' đầu vẽ sau), dời đầu kia dọc theo tường.
+   * Phần nối phía đầu bị dời đi theo kiểu "kéo giãn":
+   *   - tường song song với hướng dời: chỉ dời đầu nối, tường đó dài / ngắn ra
+   *   - tường khác: dời nguyên cả tường, rồi xét tiếp các tường nối ở đầu kia của nó
+   * Không sửa số đã gõ của tường nào: tường nào bị lệch so với số đã gõ thì hiện cam.
+   * Trả về danh sách điểm đã dời {from, to} để cập nhật các điểm đang vẽ dở.
+   */
+  function stretch(all, w, movingEnd, delta, moves) {
+    const L = Math.hypot(delta.x, delta.y);
+    if (L < 1e-9) return;
+    const dd = { x: delta.x / L, y: delta.y / L };
+    const movedEnds = new Set([w.id + (movingEnd === 'a' ? 'b' : 'a')]);   // đầu giữ cố định
+    const translated = new Set([w.id]);
+    const moveEnd = (o, end) => {
+      const key = o.id + end;
+      if (movedEnds.has(key)) return;
+      movedEnds.add(key);
+      const from = { x: o[end].x, y: o[end].y };
+      o[end].x += delta.x; o[end].y += delta.y;
+      moves.push({ from, to: { x: o[end].x, y: o[end].y } });
+    };
+    const queue = [{ x: w[movingEnd].x, y: w[movingEnd].y }];
+    const done = [];
+    while (queue.length) {
+      const P = queue.shift();
+      if (done.some((q) => same(q, P))) continue;
+      done.push(P);
+      const hits = [];
+      for (const o of all) for (const end of ['a', 'b']) {
+        if (same(o[end], P) && !movedEnds.has(o.id + end)) hits.push([o, end]);
+      }
+      for (const [o, end] of hits) {
+        if (o === w || translated.has(o.id)) { moveEnd(o, end); continue; }
+        if (Math.abs(cross(dir(o), dd)) < 0.02) { moveEnd(o, end); continue; }
+        const other = end === 'a' ? 'b' : 'a';
+        if (!movedEnds.has(o.id + other)) { queue.push({ x: o[other].x, y: o[other].y }); moveEnd(o, other); }
+        moveEnd(o, end);
+        translated.add(o.id);
+      }
+    }
+  }
+
+  function applyLength(all, w, keep) {
+    const moves = [];
+    if (w.length == null || !(w.length > 0)) return { ok: true, moves };
+    const movingEnd = keep === 'b' ? 'a' : 'b';
+    for (let i = 0; i < 6; i++) {          // lặp vài lần cho góc xéo (vát góc thay đổi khi dời)
+      const diff = w.length - measured(all, w);
+      if (Math.abs(diff) < 0.01) break;
+      const d = dir(w);
+      if (len(w) + diff <= 1) return { ok: false, moves };
+      const s = movingEnd === 'b' ? 1 : -1;
+      stretch(all, w, movingEnd, { x: d.x * diff * s, y: d.y * diff * s }, moves);
+    }
+    return { ok: true, moves };
+  }
+
+  // Viền xanh quanh tường đang chọn
+  function drawSelected(ctx, view, all, w) {
+    ctx.save();
+    ctx.strokeStyle = '#2F7DE1';
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.8;
+    polyPath(ctx, view, outline(all, w));
+    ctx.stroke();
     ctx.restore();
   }
 
-  return { create, same, len, clearLength, endpoints, drawAll, drawLabels };
+  return {
+    create, same, len, dir, clearLength, overallLength, measured, endShape, mismatch, applyLength,
+    endpoints, drawAll, drawLabels, drawSelected,
+  };
 })();

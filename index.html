@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=0.2.0">
+<link rel="stylesheet" href="app.css?v=0.3.0">
 <title>Vẽ hiện trạng</title>
 </head>
 <body>
@@ -40,9 +40,42 @@
     <button id="zoom" title="Về khung mặc định">100%</button>
   </main>
 
+  <aside id="keypad">
+    <div id="kpTitle">Chưa chọn tường</div>
+    <div id="kpDisplay"><span id="kpValue"></span><span class="unit">mm</span></div>
+    <div id="kpFlags">
+      <button class="btn" id="kpQ" data-key="q">? chưa chắc</button>
+      <button class="btn" id="kpPB" data-key="pb">PB</button>
+    </div>
+    <div id="keys">
+      <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button>
+      <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button>
+      <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button>
+      <button class="key" data-key="back" aria-label="Xoá lùi">⌫</button><button class="key" data-key="0">0</button><button class="key ok" data-key="ok">Xong</button>
+    </div>
+    <div id="kpKeep">
+      <div class="lbl">Giữ cố định:</div>
+      <div class="row">
+        <button class="btn" data-keep="a">Đầu vẽ trước</button>
+        <button class="btn" data-keep="b">Đầu vẽ sau</button>
+      </div>
+    </div>
+  </aside>
+
   <footer id="bottombar">
     <span id="hint"></span>
-    <button class="btn" id="endChain">Kết thúc chuỗi tường</button>
+    <span class="grp">
+      <button class="btn" data-kind="xay">Tường xây</button>
+      <button class="btn" data-kind="nhe">Vách nhẹ V</button>
+    </span>
+    <span class="grp">
+      <span class="lbl">Dày</span>
+      <button class="btn" data-thick="100">100</button>
+      <button class="btn" data-thick="200">200</button>
+      <button class="btn" data-thick="220">220</button>
+      <button class="btn" id="thickOther">Khác…</button>
+    </span>
+    <button class="btn" id="endChain">Kết thúc chuỗi</button>
     <span id="ver"></span>
   </footer>
 </div>
@@ -53,7 +86,7 @@
 </div>
 <div id="toast"></div>
 
-<script src="walls.js?v=0.2.0"></script>
-<script src="app.js?v=0.2.0"></script>
+<script src="walls.js?v=0.3.0"></script>
+<script src="app.js?v=0.3.0"></script>
 </body>
 </html>

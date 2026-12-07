@@ -7,7 +7,7 @@
  * Màn hình:  sx = x * view.scale + view.ox ;  sy = y * view.scale + view.oy
  */
 (function () {
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
 
   // ---------- Thông số ----------
   const GRID_MINOR = 100;      // mm, ô nhỏ
@@ -19,7 +19,7 @@
   const SNAP_PX = 22;          // px: Pencil cách đầu tường dưới mức này thì bắt vào
   const ORTHO_DEG = 8;         // độ: lệch ngang/dọc dưới mức này thì bắt thẳng
   const DRAG_PX = 20;          // px: Pencil kéo xa hơn mức này = vẽ bằng cách kéo
-  const DEFAULT_THICKNESS = 200;
+  const TAP_PX = 10;           // px: ngón tay chạm mà xê dịch dưới mức này = chạm (không phải kéo)
 
   const stage = document.getElementById('stage');
   const cv = document.getElementById('cv');
@@ -54,6 +54,172 @@
     view.ox = sx - w.x * view.scale;
     view.oy = sy - w.y * view.scale;
     requestDraw();
+  }
+
+  // ---------- Cài đặt cho tường mới ----------
+  const settings = { kind: 'xay', thickness: 200, keep: 'a' };
+
+  // ---------- Tường đang chọn và bàn phím số ----------
+  let selected = null;                 // tường đang gõ số
+  let labelHits = [];                  // vị trí các chữ số trên tường (để chạm chọn)
+  const kp = { mode: 'length', digits: '', uncertain: false, pb: false };
+  const kpEls = {
+    title: document.getElementById('kpTitle'),
+    value: document.getElementById('kpValue'),
+    q: document.getElementById('kpQ'),
+    pb: document.getElementById('kpPB'),
+    keep: document.getElementById('kpKeep'),
+    flags: document.getElementById('kpFlags'),
+  };
+
+  // explicit = bạn chạm vào số để chọn (lúc đó nút loại tường / độ dày đổi luôn tường này).
+  // Tường vừa vẽ xong cũng được chọn để gõ số, nhưng nút loại / độ dày chỉ dùng cho tường vẽ sau.
+  let selectedExplicit = false;
+  function select(w, explicit) {
+    commitKeypad();
+    selected = w;
+    selectedExplicit = !!(w && explicit);
+    kp.mode = 'length';
+    kp.digits = w && w.length != null ? String(w.length) : '';
+    kp.uncertain = !!(w && w.uncertain);
+    kp.pb = !!(w && w.measure === 'PB');
+    renderKeypad();
+    requestDraw();
+  }
+
+  function renderKeypad() {
+    const isLen = kp.mode === 'length';
+    kpEls.flags.style.visibility = isLen && selected ? 'visible' : 'hidden';
+    kpEls.keep.style.visibility = isLen && selected ? 'visible' : 'hidden';
+    if (!isLen) {
+      kpEls.title.textContent = 'Độ dày tường (mm)';
+      kpEls.value.textContent = kp.digits || String(settings.thickness);
+      kpEls.value.classList.toggle('placeholder', !kp.digits);
+    } else if (!selected) {
+      kpEls.title.textContent = 'Chưa chọn tường';
+      kpEls.value.textContent = '';
+    } else {
+      kpEls.title.textContent = (kp.pb ? 'Phủ bì' : 'Lọt lòng') + (selected.kind === 'nhe' ? ' · vách nhẹ' : '') + ' · dày ' + selected.thickness;
+      if (kp.digits) {
+        kpEls.value.textContent = kp.digits + (kp.uncertain ? '?' : '');
+        kpEls.value.classList.remove('placeholder');
+      } else {
+        const tmp = Object.assign({}, selected, { measure: kp.pb ? 'PB' : 'LL' });
+        kpEls.value.textContent = '(' + Math.round(Walls.measured(walls().map((x) => x === selected ? tmp : x), tmp)) + ')';
+        kpEls.value.classList.add('placeholder');
+      }
+    }
+    kpEls.q.classList.toggle('on', kp.uncertain);
+    kpEls.pb.classList.toggle('on', kp.pb);
+    document.querySelectorAll('[data-keep]').forEach((b) => b.classList.toggle('on', b.dataset.keep === settings.keep));
+  }
+
+  // Bấm Xong (hoặc vẽ tiếp / chọn tường khác): ghi số vào tường rồi cho tường dài đúng số đó
+  function commitKeypad(force) {
+    if (kp.mode === 'thickness') {
+      const t = parseInt(kp.digits, 10);
+      kp.mode = 'length';
+      kp.digits = selected && selected.length != null ? String(selected.length) : '';
+      if (t > 0) setThickness(t);
+      renderKeypad();
+      return;
+    }
+    if (!selected) return;
+    const w = selected;
+    const val = kp.digits ? parseInt(kp.digits, 10) : null;
+    const newLen = val > 0 ? val : null;
+    const changed = newLen !== w.length || kp.uncertain !== w.uncertain || (kp.pb ? 'PB' : 'LL') !== w.measure;
+    // Bấm Xong lại trên tường đang lệch (cam) = bạn muốn cho tường dài đúng lại số đã gõ
+    if (!changed && !(force && Walls.mismatch(walls(), w))) return;
+    const backup = JSON.stringify(doc.objects);
+    w.length = newLen;
+    w.uncertain = newLen != null && kp.uncertain;
+    w.measure = kp.pb ? 'PB' : 'LL';
+    const r = Walls.applyLength(walls(), w, settings.keep);
+    if (!r.ok) {
+      restore(backup);
+      toast('Số này làm tường ngắn hơn 0. Kiểm tra lại số đo.');
+      return;
+    }
+    movePoints(r.moves);
+    requestDraw();
+    return r.moves;
+  }
+
+  // Nếu không dời được thì trả lại như cũ
+  function restore(json) {
+    const old = JSON.parse(json);
+    doc.objects.length = 0;
+    old.forEach((o) => doc.objects.push(o));
+    if (selected) selected = doc.objects.find((o) => o.id === selected.id) || null;
+    renderKeypad();
+    requestDraw();
+  }
+
+  // Các điểm đang vẽ dở đi theo tường đã dời
+  function movePoints(moves) {
+    for (const m of moves) {
+      for (const k of ['start', 'first']) {
+        if (chain[k] && Walls.same(chain[k], m.from)) chain[k] = { x: m.to.x, y: m.to.y };
+      }
+    }
+  }
+
+  function keypadPress(k) {
+    if (k === 'back') kp.digits = kp.digits.slice(0, -1);
+    else if (k === 'ok') commitKeypad(true);
+    else if (k === 'q') kp.uncertain = !kp.uncertain;
+    else if (k === 'pb') kp.pb = !kp.pb;
+    else if (/^[0-9]$/.test(k)) {
+      if (!selected && kp.mode === 'length') { toast('Vẽ một tường, hoặc chạm vào số của tường để chọn'); return; }
+      if (kp.digits.length < 6 && !(kp.digits === '' && k === '0')) kp.digits += k;
+    }
+    renderKeypad();
+  }
+
+  // ---------- Loại tường và độ dày ----------
+  function setThickness(t) {
+    settings.thickness = t;
+    if (selected && selectedExplicit) {
+      selected.thickness = t;
+      const r = Walls.applyLength(walls(), selected, settings.keep);   // giữ đúng số đã gõ của tường này
+      movePoints(r.moves);
+    }
+    renderOptions();
+    renderKeypad();
+    requestDraw();
+  }
+
+  function setKind(kind) {
+    settings.kind = kind;
+    if (selected && selectedExplicit) selected.kind = kind;
+    renderOptions();
+    renderKeypad();
+    requestDraw();
+  }
+
+  function renderOptions() {
+    document.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('on', b.dataset.kind === settings.kind));
+    let preset = false;
+    document.querySelectorAll('[data-thick]').forEach((b) => {
+      const on = Number(b.dataset.thick) === settings.thickness;
+      preset = preset || on;
+      b.classList.toggle('on', on);
+    });
+    const other = document.getElementById('thickOther');
+    other.classList.toggle('on', !preset);
+    other.textContent = preset ? 'Khác…' : settings.thickness + '…';
+  }
+
+  function hitLabel(sx, sy) {
+    for (let i = labelHits.length - 1; i >= 0; i--) {
+      const h = labelHits[i];
+      const dx = sx - h.cx, dy = sy - h.cy;
+      const u = dx * Math.cos(h.ang) + dy * Math.sin(h.ang);
+      const v = -dx * Math.sin(h.ang) + dy * Math.cos(h.ang);
+      if (Math.abs(u) <= h.hw && Math.abs(v) <= h.hh) return h.w;
+    }
+    return null;
   }
 
   // ---------- Công cụ Tường ----------
@@ -107,9 +273,24 @@
   function addWall(a, b) {
     const sa = toScreen(a), sb = toScreen(b);
     if (Math.hypot(sa.x - sb.x, sa.y - sb.y) < 4) return null;   // quá ngắn, bỏ qua
-    const w = Walls.create(a, b, DEFAULT_THICKNESS, 'xay');
+    const w = Walls.create(a, b, settings.thickness, settings.kind);
     doc.objects.push(w);
+    select(w);                       // mở bàn phím cho tường vừa vẽ
     return w;
+  }
+
+  // Tường mới nối vào đầu một tường đã gõ số làm lọt lòng của tường đó ngắn đi nửa bề dày.
+  // Giữ đúng số bạn đã gõ: dời đầu chỗ nối, giữ đầu kia (tường mới đi theo).
+  function keepTypedAt(newWall, end) {
+    const P = { x: newWall[end].x, y: newWall[end].y };
+    for (const o of walls()) {
+      if (o === newWall || o.length == null) continue;
+      const atA = Walls.same(o.a, P), atB = Walls.same(o.b, P);
+      if (!atA && !atB) continue;
+      if (!Walls.mismatch(walls(), o)) continue;
+      const r = Walls.applyLength(walls(), o, atA ? 'b' : 'a');
+      movePoints(r.moves);
+    }
   }
 
   // Điểm cuối rơi vào điểm đầu chuỗi hoặc đầu một tường khác thì khép chuỗi lại
@@ -119,13 +300,37 @@
   }
 
   function wallPenDown(sx, sy) {
+    // Chưa vẽ dở mà chạm vào số của một tường: chọn tường đó để gõ số
+    if (!chain.start) {
+      const w = hitLabel(sx, sy);
+      if (w) { select(w, true); penDown = { label: true }; return; }
+    }
+    // Số đang gõ dở được ghi trước khi vẽ tiếp. Ghi số làm điểm cuối dời đi,
+    // nên chỗ bạn vừa chạm cũng dời theo đúng chừng đó (bạn nhắm theo điểm cuối cũ)
+    // Nhưng nếu bạn chạm đúng vào một đầu tường có sẵn thì bắt vào chính đầu đó (dù nó có bị dời)
+    const raw = snapPoint(sx, sy, chain.start);
+    const before = chain.start ? toScreen(chain.start) : null;
+    const moves = commitKeypad() || [];
+    let ox = 0, oy = 0;
+    if (raw.snap === 'end') {
+      let p = { x: raw.p.x, y: raw.p.y };
+      for (const m of moves) if (Walls.same(p, m.from)) p = { x: m.to.x, y: m.to.y };
+      const t = toScreen(p);
+      ox = t.x - sx;
+      oy = t.y - sy;
+    } else if (before && chain.start) {
+      const after = toScreen(chain.start);
+      ox = after.x - before.x;
+      oy = after.y - before.y;
+    }
+    sx += ox; sy += oy;
     const s = snapPoint(sx, sy, chain.start);
     if (!chain.start) {
       chain.start = s.p;
       chain.first = s.p;
-      penDown = { sx, sy, startedChain: true };
+      penDown = { sx, sy, ox, oy, startedChain: true };
     } else {
-      penDown = { sx, sy, startedChain: false };
+      penDown = { sx, sy, ox, oy, startedChain: false };
     }
     hover = chain.start === s.p ? null : s;
     updateHint();
@@ -133,21 +338,28 @@
   }
 
   function wallPenMove(sx, sy) {
+    if (penDown && !penDown.label) { sx += penDown.ox; sy += penDown.oy; }
     hover = snapPoint(sx, sy, chain.start);
     requestDraw();
   }
 
   function wallPenUp(sx, sy) {
     if (!penDown) return;
+    if (penDown.label) { penDown = null; return; }
+    sx += penDown.ox; sy += penDown.oy;
     const dragged = Math.hypot(sx - penDown.sx, sy - penDown.sy) > DRAG_PX;
     const finish = !penDown.startedChain || dragged;
     penDown = null;
     if (!finish) { updateHint(); return; }      // mới chạm điểm đầu, chờ điểm cuối
     const s = snapPoint(sx, sy, chain.start);
+    const closing = s.snap === 'end' && closesChain(s.p, null);
     const w = addWall(chain.start, s.p);
     if (!w) { requestDraw(); return; }
-    if (s.snap === 'end' && closesChain(s.p, w)) { endChain(); return; }
-    chain.start = s.p;                          // vẽ tiếp từ điểm cuối
+    chain.start = { x: s.p.x, y: s.p.y };
+    keepTypedAt(w, 'a');
+    keepTypedAt(w, 'b');
+    if (closing) { endChain(); return; }
+    chain.start = { x: w.b.x, y: w.b.y };       // vẽ tiếp từ điểm cuối
     hover = null;
     updateHint();
     requestDraw();
@@ -215,13 +427,14 @@
 
     const ws = walls();
     Walls.drawAll(ctx, view, ws);
-    Walls.drawLabels(ctx, view, ws);
+    if (selected && ws.includes(selected)) Walls.drawSelected(ctx, view, ws, selected);
+    labelHits = Walls.drawLabels(ctx, view, ws, { selected });
 
     // Tường đang vẽ thử (chưa chốt)
     if (tool === 'wall' && chain.start) {
       drawMarker(chain.start, '#1259b8', 5);
       if (hover) {
-        const temp = Walls.create(chain.start, hover.p, DEFAULT_THICKNESS, 'xay');
+        const temp = Walls.create(chain.start, hover.p, settings.thickness, settings.kind);
         if (Walls.len(temp) > 0.5) {
           const ctxWalls = ws.concat([temp]);
           Walls.drawAll(ctx, view, [temp], { alpha: 0.45, color: '#1259b8', context: ctxWalls });
@@ -248,6 +461,7 @@
   // ---------- Cảm ứng: ngón tay di chuyển, Pencil vẽ ----------
   const touches = new Map();
   let gesture = null;
+  let fingerTap = null;                // 1 ngón chạm nhẹ (không kéo) có thể là chạm vào số của tường
   let penId = null;
   let mousePan = null;
 
@@ -299,7 +513,9 @@
     e.preventDefault();
     if (e.pointerType === 'touch') {
       if (penId !== null) return;          // đang dùng Pencil thì bỏ qua lòng bàn tay
-      touches.set(e.pointerId, localPt(e));
+      const p = localPt(e);
+      touches.set(e.pointerId, p);
+      fingerTap = touches.size === 1 ? { id: e.pointerId, x: p.x, y: p.y, t: Date.now() } : null;
       restartGesture();
       capture(e);
     } else if (e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.button === 0)) {
@@ -315,7 +531,9 @@
 
   cv.addEventListener('pointermove', (e) => {
     if (touches.has(e.pointerId)) {
-      touches.set(e.pointerId, localPt(e));
+      const p = localPt(e);
+      touches.set(e.pointerId, p);
+      if (fingerTap && Math.hypot(p.x - fingerTap.x, p.y - fingerTap.y) > TAP_PX) fingerTap = null;
       moveGesture();
     } else if (mousePan) {
       const p = localPt(e);
@@ -331,7 +549,15 @@
   });
 
   function endPointer(e) {
-    if (touches.delete(e.pointerId)) restartGesture();
+    if (touches.delete(e.pointerId)) {
+      restartGesture();
+      // Ngón tay chạm nhẹ vào số của tường: chọn tường đó
+      if (e.type === 'pointerup' && fingerTap && fingerTap.id === e.pointerId && Date.now() - fingerTap.t < 400) {
+        const w = hitLabel(fingerTap.x, fingerTap.y);
+        if (w) select(w, true);
+      }
+      fingerTap = null;
+    }
     if (e.pointerId === penId) {
       penId = null;
       if (e.type === 'pointerup' && tool === 'wall') {
@@ -360,10 +586,35 @@
     document.addEventListener(t, (e) => e.preventDefault()));
   document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endChain(); });
+  // Bàn phím máy tính (khi thử trên máy tính): số, xoá lùi, Enter = Xong, Esc = kết thúc chuỗi
+  document.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'BUTTON') e.preventDefault();   // tránh bấm trùng 2 lần
+    if (e.key === 'Escape') endChain();
+    else if (/^[0-9]$/.test(e.key)) keypadPress(e.key);
+    else if (e.key === 'Backspace') keypadPress('back');
+    else if (e.key === 'Enter') keypadPress('ok');
+  });
 
   zoomBtn.addEventListener('click', fitDefault);
-  endChainBtn.addEventListener('click', endChain);
+  endChainBtn.addEventListener('click', () => { commitKeypad(); endChain(); });
+
+  // Bàn phím số trên màn hình
+  document.querySelectorAll('[data-key]').forEach((b) =>
+    b.addEventListener('click', () => keypadPress(b.dataset.key)));
+  document.querySelectorAll('[data-keep]').forEach((b) =>
+    b.addEventListener('click', () => { settings.keep = b.dataset.keep; renderKeypad(); }));
+
+  // Thanh dưới: loại tường, độ dày
+  document.querySelectorAll('[data-kind]').forEach((b) =>
+    b.addEventListener('click', () => setKind(b.dataset.kind)));
+  document.querySelectorAll('[data-thick]').forEach((b) =>
+    b.addEventListener('click', () => { commitKeypad(); setThickness(Number(b.dataset.thick)); }));
+  document.getElementById('thickOther').addEventListener('click', () => {
+    commitKeypad();
+    kp.mode = 'thickness';
+    kp.digits = '';
+    renderKeypad();
+  });
 
   // ---------- Thanh công cụ ----------
   document.querySelectorAll('.tool[data-tool]').forEach((b) =>
@@ -390,12 +641,14 @@
   document.getElementById('ver').textContent = 'Bản ' + VERSION;
 
   // Để kiểm tra trên máy tính
-  window.__app = { doc, view, chain };
+  window.__app = { doc, view, chain, settings, get selected() { return selected; } };
 
   // ---------- Khởi động ----------
   new ResizeObserver(resize).observe(stage);
   resize();
   updateHint();
+  renderOptions();
+  renderKeypad();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
