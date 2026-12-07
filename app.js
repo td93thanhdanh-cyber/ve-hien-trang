@@ -5,7 +5,7 @@
  * Màn hình:  sx = x * view.scale + view.ox ;  sy = y * view.scale + view.oy
  */
 (function () {
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.1';
 
   // ---------- Thông số lưới và giới hạn phóng ----------
   const GRID_MINOR = 100;      // mm, ô nhỏ
