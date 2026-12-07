@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vẽ hiện trạng">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+<title>Vẽ hiện trạng</title>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button class="btn" data-later="Hoàn tác"><span class="ic">↶</span>Hoàn tác</button>
+    <button class="btn" data-later="Làm lại"><span class="ic">↷</span>Làm lại</button>
+    <div id="title">Vẽ hiện trạng</div>
+    <button class="btn" data-later="Mở JSON">Mở JSON</button>
+    <button class="btn" data-later="Xuất">Xuất</button>
+  </header>
+
+  <nav id="toolbar">
+    <button class="tool" data-later="Chọn"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg>Chọn</button>
+    <button class="tool" data-later="Tường"><svg viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="6"/><path d="M5 15l6-6M10 15l6-6M15 15l6-6"/></svg>Tường</button>
+    <button class="tool" data-later="Cửa"><svg viewBox="0 0 24 24"><path d="M2 20h4M20 20h2M6 20V6a14 14 0 0 1 14 14"/></svg>Cửa</button>
+    <button class="tool" data-later="Cột"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>Cột</button>
+    <button class="tool" data-later="Kích thước"><svg viewBox="0 0 24 24"><path d="M3 12h18M2 14l3-4M19 14l3-4"/></svg>Kích thước</button>
+    <button class="tool" data-later="Bút"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Bút</button>
+    <button class="tool" data-later="Tẩy"><svg viewBox="0 0 24 24"><path d="M9 20h11M4 15l9-9 6 6-7 7H8z"/></svg>Tẩy</button>
+    <button class="tool" data-later="Xoá"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Xoá</button>
+  </nav>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="penInfo">Chạm Pencil lên lưới để thử</div>
+    <button id="zoom" title="Về khung mặc định">100%</button>
+  </main>
+
+  <footer id="bottombar">
+    <span>Ngón tay: kéo để di chuyển, chụm 2 ngón để phóng to, thu nhỏ.</span>
+    <span>Pencil: chạm để thử.</span>
+    <span id="ver"></span>
+  </footer>
+</div>
+
+<div id="rotate">
+  <div>Hãy xoay ngang iPad để dùng app.</div>
+  <button class="btn" id="allowPortrait">Vẫn dùng màn hình dọc</button>
+</div>
+<div id="toast"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
