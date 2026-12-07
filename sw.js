@@ -1,10 +1,11 @@
 // Lưu sẵn các file của app trong iPad để mở được khi mất mạng.
 // Mỗi lần sửa app, tăng số bản ở đây (và VERSION trong js/app.js) để iPad tải bản mới.
-const CACHE = 've-hien-trang-0.1.1';
+const CACHE = 've-hien-trang-0.2.0';
 const FILES = [
   './',
   './index.html',
   './app.css',
+  './walls.js',
   './app.js',
   './manifest.webmanifest',
   './icon-180.png',

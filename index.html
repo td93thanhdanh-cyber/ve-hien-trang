@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=0.1.1">
+<link rel="stylesheet" href="app.css?v=0.2.0">
 <title>Vẽ hiện trạng</title>
 </head>
 <body>
@@ -26,7 +26,7 @@
 
   <nav id="toolbar">
     <button class="tool" data-later="Chọn"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg>Chọn</button>
-    <button class="tool" data-later="Tường"><svg viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="6"/><path d="M5 15l6-6M10 15l6-6M15 15l6-6"/></svg>Tường</button>
+    <button class="tool on" data-tool="wall"><svg viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="6"/><path d="M5 15l6-6M10 15l6-6M15 15l6-6"/></svg>Tường</button>
     <button class="tool" data-later="Cửa"><svg viewBox="0 0 24 24"><path d="M2 20h4M20 20h2M6 20V6a14 14 0 0 1 14 14"/></svg>Cửa</button>
     <button class="tool" data-later="Cột"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>Cột</button>
     <button class="tool" data-later="Kích thước"><svg viewBox="0 0 24 24"><path d="M3 12h18M2 14l3-4M19 14l3-4"/></svg>Kích thước</button>
@@ -37,13 +37,12 @@
 
   <main id="stage">
     <canvas id="cv"></canvas>
-    <div id="penInfo">Chạm Pencil lên lưới để thử</div>
     <button id="zoom" title="Về khung mặc định">100%</button>
   </main>
 
   <footer id="bottombar">
-    <span>Ngón tay: kéo để di chuyển, chụm 2 ngón để phóng to, thu nhỏ.</span>
-    <span>Pencil: chạm để thử.</span>
+    <span id="hint"></span>
+    <button class="btn" id="endChain">Kết thúc chuỗi tường</button>
     <span id="ver"></span>
   </footer>
 </div>
@@ -54,6 +53,7 @@
 </div>
 <div id="toast"></div>
 
-<script src="app.js?v=0.1.1"></script>
+<script src="walls.js?v=0.2.0"></script>
+<script src="app.js?v=0.2.0"></script>
 </body>
 </html>
