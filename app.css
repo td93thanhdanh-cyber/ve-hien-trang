@@ -168,6 +168,18 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 #toast.show { opacity: 1; }
 
+/* Dải báo lỗi */
+#err {
+  display: none;
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  background: #c62828;
+  color: #fff;
+  font-size: 15px;
+  padding: 8px 14px;
+  z-index: 30;
+}
+
 /* Nhắc xoay ngang */
 #rotate {
   display: none;

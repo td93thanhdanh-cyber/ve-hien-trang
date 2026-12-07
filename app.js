@@ -7,7 +7,7 @@
  * Màn hình:  sx = x * view.scale + view.ox ;  sy = y * view.scale + view.oy
  */
 (function () {
-  const VERSION = '0.3.0';
+  const VERSION = '0.3.1';
 
   // ---------- Thông số ----------
   const GRID_MINOR = 100;      // mm, ô nhỏ

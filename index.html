@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=0.3.0">
+<link rel="stylesheet" href="app.css?v=0.3.1">
 <title>Vẽ hiện trạng</title>
 </head>
 <body>
@@ -86,7 +86,17 @@
 </div>
 <div id="toast"></div>
 
-<script src="walls.js?v=0.3.0"></script>
-<script src="app.js?v=0.3.0"></script>
+<div id="err"></div>
+<script>
+  // Có lỗi thì hiện dải đỏ trên cùng, để chụp màn hình gửi lại
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('err');
+    el.textContent = 'Lỗi: ' + (e.message || (e.target && e.target.src ? 'không tải được ' + e.target.src : 'không rõ'))
+      + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '');
+    el.style.display = 'block';
+  }, true);
+</script>
+<script src="walls.js?v=0.3.1"></script>
+<script src="app.js?v=0.3.1"></script>
 </body>
 </html>
