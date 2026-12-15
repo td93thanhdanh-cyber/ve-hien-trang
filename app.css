@@ -100,21 +100,29 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   overflow-y: auto;
 }
 #kpTitle { font-size: 15px; color: #555; min-height: 20px; }
-#kpDisplay {
-  border: 2px solid #2F7DE1;
+#kpFields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#kpFields.single { grid-template-columns: 1fr; }
+.fld {
+  border: 1px solid #bbb;
   border-radius: 12px;
-  padding: 6px 12px;
-  text-align: right;
-  font-size: 30px;
-  font-weight: 600;
-  min-height: 54px;
+  background: #fff;
+  padding: 4px 10px;
+  min-height: 56px;
   display: flex;
-  justify-content: flex-end;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
 }
-#kpDisplay .unit { font-size: 14px; font-weight: 400; color: #888; }
-#kpValue.placeholder { color: #aaa; font-weight: 400; }
+.fld.on { border: 2px solid #2F7DE1; background: #f3f8ff; }
+.fld .lbl { font-size: 13px; color: #666; align-self: flex-start; }
+.fld .val { font-size: 24px; font-weight: 600; line-height: 1.1; }
+#kpFields.single .fld .val { font-size: 30px; }
+.fld .val.placeholder { color: #aaa; font-weight: 400; }
+.fld-empty { grid-column: 1 / -1; font-size: 14px; color: #888; padding: 10px 4px; }
+#kpSwing { display: flex; flex-direction: column; gap: 6px; }
+#kpSwing .row { display: flex; gap: 6px; }
+#kpSwing .btn { flex: 1; font-size: 14px; padding: 0 4px; justify-content: center; }
+#bottombar .lib .btn { padding: 0 9px; font-size: 15px; }
 #kpFlags { display: flex; gap: 6px; }
 #kpFlags .btn { flex: 1; justify-content: center; padding: 0 6px; }
 #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

@@ -2,12 +2,13 @@
 // Có mạng: luôn lấy file mới nhất từ GitHub và cất một bản vào iPad.
 // Mất mạng (hoặc mạng quá chậm): dùng bản đã cất.
 // Mỗi lần sửa app vẫn tăng số bản ở đây (và VERSION trong app.js) cho chắc.
-const CACHE = 've-hien-trang-0.3.1';
+const CACHE = 've-hien-trang-0.4.1';
 const FILES = [
   './',
   './index.html',
   './app.css',
   './walls.js',
+  './openings.js',
   './app.js',
   './manifest.webmanifest',
   './icon-180.png',

@@ -192,6 +192,13 @@ window.Walls = (function () {
     return false;
   }
 
+  // Pháp tuyến hướng vào trong phòng (nếu nhận ra được), dùng để đặt chữ số và hướng mở cửa mặc định
+  function insideNormal(all, w) {
+    const n = left(dir(w)), m = { x: -n.x, y: -n.y };
+    const inPlus = rayHits(all, w, n), inMinus = rayHits(all, w, m);
+    return inMinus && !inPlus ? m : n;
+  }
+
   // Số đo hiện trên tường đang khớp với hình hay lệch (mm, đã làm tròn để hiển thị)
   function measured(all, w) {
     return w.measure === 'PB' ? overallLength(all, w) : clearLength(all, w);
@@ -223,13 +230,10 @@ window.Walls = (function () {
       const d = dir(w);
       let ang = Math.atan2(d.y, d.x);
       if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI; // chữ không bị lộn ngược
-      let n = { x: -Math.sin(ang), y: Math.cos(ang) };
-      // Chữ đặt ở phía -n. Nếu phía +n mới là trong phòng thì đổi bên
-      const inPlus = rayHits(all, w, n), inMinus = rayHits(all, w, { x: -n.x, y: -n.y });
-      if (inPlus && !inMinus) n = { x: -n.x, y: -n.y };
+      const nIn = insideNormal(all, w);
       const off = w.thickness / 2 * view.scale + 13;
-      const mx = (w.a.x + w.b.x) / 2 * view.scale + view.ox - n.x * off;
-      const my = (w.a.y + w.b.y) / 2 * view.scale + view.oy - n.y * off;
+      const mx = (w.a.x + w.b.x) / 2 * view.scale + view.ox + nIn.x * off;
+      const my = (w.a.y + w.b.y) / 2 * view.scale + view.oy + nIn.y * off;
       const pb = w.measure === 'PB' ? ' PB' : '';
       const v = w.kind === 'nhe' ? 'V  ' : '';
       let text, color;
@@ -253,7 +257,7 @@ window.Walls = (function () {
       const tw = ctx.measureText(text).width;
       ctx.restore();
       ctx.font = '15px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-      hits.push({ w, cx: mx, cy: my, ang, hw: tw / 2 + 12, hh: 18 });
+      hits.push({ obj: w, cx: mx, cy: my, ang, hw: tw / 2 + 12, hh: 18 });
     }
     ctx.restore();
     return hits;
@@ -330,7 +334,7 @@ window.Walls = (function () {
   }
 
   return {
-    create, same, len, dir, clearLength, overallLength, measured, endShape, mismatch, applyLength,
+    create, same, len, dir, left, insideNormal, polyPath, outline, clearLength, overallLength, measured, endShape, mismatch, applyLength,
     endpoints, drawAll, drawLabels, drawSelected,
   };
 })();
